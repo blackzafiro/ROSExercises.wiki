@@ -146,4 +146,37 @@ void BumpBlinkSoundController::bumperEventCB(const kobuki_msgs::BumperEventConst
 ```
 
 ### Compile the package
-`catkin_make --pkg kobuki_noisy_controller`
+
+First, the `CMakeLists.txt` file must be modified with the new information about our package.  Specifically, we must specify we are creating a library.  Make sure the following code is at its proper place in the file.
+
+```cmake
+catkin_package(
+  INCLUDE_DIRS include
+  LIBRARIES bump_blink_sound_controller_nodelet
+  CATKIN_DEPENDS kobuki_msgs nodelet roscpp std_msgs yocs_controllers
+)
+```
+Take note of the name we give to the library, because we will need to configure the nodelet on launch.
+
+The package include directory must be mentioned as well, so that cmake can find the controller's header.
+```cmake
+include_directories(
+  include
+  ${catkin_INCLUDE_DIRS}
+)
+```
+
+Now we add the source file of the nodelet, other dependencies and add it to the library:
+```cmake
+add_library(bump_blink_sound_controller_nodelet
+  src/bump_blink_sound_nodelet.cpp
+)
+add_dependencies(bump_blink_sound_controller_nodelet ${catkin_EXPORTED_TARGETS})
+target_link_libraries(bump_blink_sound_controller_nodelet ${catkin_LIBRARIES})
+```
+
+Finally, from the workspace directory we can compile.
+
+```
+catkin_make --pkg kobuki_noisy_controller
+```
