@@ -25,7 +25,7 @@ Observe that this is the very same line you used to create kobuki_controller_tut
 Now you will have to rename all clases in the sample.  This will be particularly helpful if you installed all Kobuki's packages, because the kobuki_controller_tutorial is included.  If you keep the original names, your ROS installation may continue to execute the installed demo instead of your version or a strange mixture of both.  If you do not change the names and notice that your changes are not reflected the way you expect, this could be the cause.
 
 ### Nodelet
-Let's begin with the nodelet, since this is the actual entry point to your controller.  Copy the file `nodelet.cpp` to `bump_blink_sound_nodelet.cpp` inside the src folder of the package.  This class declares and defines the actual nodelet, which is implemented by extending `nodelet::Nodelet`.
+Let's begin with the nodelet, since this is the actual entry point to your controller.  Copy the file `nodelet.cpp` to `bump_blink_sound_nodelet.cpp` inside the src folder of the package.  This class declares and defines the actual nodelet, which is implemented by extending `nodelet::Nodelet`, from the [nodelet](http://wiki.ros.org/nodelet) package.
 
 The nodelet has controller object which will actually do the job.  The controller is declared in `bump_blink_controller.hpp` and will now be declared in `bump_blink_sound_controller.hpp`.  For this reason, you will have to change the include directives in `bump_blink_sound_nodelet.cpp` so that they look like this:
 
@@ -179,4 +179,42 @@ Finally, from the workspace directory we can compile.
 
 ```
 catkin_make --pkg kobuki_noisy_controller
+```
+
+## Launching the nodelet
+
+A nodelet runs as a [ROS plugin](http://wiki.ros.org/pluginlib), executed by a nodelet manager.  You can take again a look at the final line of the nodelet source file:
+```
+PLUGINLIB_EXPORT_CLASS(kobuki::BumpBlinkSoundControllerNodelet,
+                       nodelet::Nodelet);
+```
+Here is were the nodelet was programmatically registered as a plugin.  But, since plugins are loaded on runtime, it is necessary to inform about them with a configuration file.  Now, modify `kobuki_controller_tutorial/plugins/nodelet_plugins.xml`, copy it to `kobuki_noisy_controller/plugins/nodelet_plugins.xml`.  Make sure to complete all the renaming, it will be a good exercise to identify who is who.  If in doubt, check the final version [here](https://github.com/blackzafiro/ROSExercises/blob/master/src/kobuki_noisy_controller/plugins/nodelet_plugins.xml).
+
+The `manifest.xml` file mentioned in the [original tutorial](http://wiki.ros.org/kobuki/Tutorials/Write%20your%20own%20controller%20for%20Kobuki#Nodelet_prerequisites) is your `package.xml` file.  Only add the same line
+
+```xml
+  <export>
+    <nodelet plugin="${prefix}/plugins/nodelet_plugins.xml" />
+  </export>
+```
+
+Finally, we will need the launch file.  The new controller will publish sound messages as well, within the `bump_blink_sound_controller` space, and they must be redirected to the `mobile_base`, just as the other messages were.  Here is the new `bump_blink_sound_app.launch` file.  Just place it inside the `launch` directory of your package.
+
+```xml
+<launch>
+  <node pkg="nodelet" type="nodelet" name="bump_blink_sound_controller" args="load kobuki_noisy_controller/BumpBlinkSoundControllerNodelet mobile_base_nodelet_manager">
+    <remap from="bump_blink_sound_controller/events/bumper" to="mobile_base/events/bumper"/>
+    <remap from="bump_blink_sound_controller/commands/led1" to="mobile_base/commands/led1"/>
+    <remap from="bump_blink_sound_controller/commands/sound" to="mobile_base/commands/sound"/>
+  </node>
+</launch>
+```
+
+## Testing the controler
+You will need the same three commands to test this controller (with the corresponding changes in names), each one *in a different terminal*:
+
+```
+$ roslaunch kobuki_node minimal.launch --screen
+$ roslaunch kobuki_noisy_controller bump_blink_sound_app.launch --screen
+$ rostopic pub /bump_blink_sound_controller/enable std_msgs/Empty
 ```
