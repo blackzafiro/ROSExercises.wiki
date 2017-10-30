@@ -75,4 +75,75 @@ PLUGINLIB_EXPORT_CLASS(kobuki::BumpBlinkSoundControllerNodelet,
 If you want to see the whole modified file, it is [here](https://github.com/blackzafiro/ROSExercises/blob/master/src/kobuki_noisy_controller/src/bump_blink_sound_nodelet.cpp).
 
 ### Controller
+The controller will be used by the nodelet to actually control the Kobuki.  It was implemented entirely in a header file called `bump_blink_controller.hpp`, inside `include/kobuki_controller_tutorial`.  We will now copy that code to `include/kobuki_noisy_controller/bump_blink_sound_controller.hpp`.
 
+The preprocessing wards of the header must be renamed:
+
+```c++
+#ifndef BUMP_BLINK_SOUND_CONTROLLER_HPP_
+#define BUMP_BLINK_SOUND_CONTROLLER_HPP_
+...
+#endif /* BUMP_BLINK_SOUND_CONTROLLER_HPP_ */
+```
+Also every mention to `BumpBlinkController` will be changed to `BumpBlinkSoundController`
+
+Apart from that come the interesting bits.  We will be using sound from the Kobuki, and it is controller by its own message type.  Among the includes, we must add this.
+```c++
+#include <kobuki_msgs/BumperEvent.h>
+#include <kobuki_msgs/Led.h>
+#include <kobuki_msgs/Sound.h>
+```
+Among the attributes of the class, we must add an object that will publish sound messages:
+```c++
+private:
+  ros::NodeHandle nh_;
+  std::string name_;
+  ros::Subscriber enable_controller_subscriber_, disable_controller_subscriber_;
+  ros::Subscriber bumper_event_subscriber_;
+  ros::Publisher blink_publisher_;
+  ros::Publisher error_sound_publisher_;
+```
+We will initialize it in a similar way to the bliking led.  Observe that the same node handle is used to create both publishers, only the type of messages and parameters for them, change.
+```c++
+bool init()
+  {
+    ...
+    blink_publisher_ = nh_.advertise< kobuki_msgs::Led >("commands/led1", 10);
+    error_sound_publisher_ = nh_.advertise< kobuki_msgs::Sound >("commands/sound", 4);
+    return true;
+  };
+```
+Finally, we modify the function that gets called when the bumper is pressed
+```c++
+void BumpBlinkSoundController::bumperEventCB(const kobuki_msgs::BumperEventConstPtr msg)
+{
+  if (this->getState()) // check, if the controller is active
+  {
+    // Preparing LED message
+    kobuki_msgs::LedPtr led_msg_ptr;
+    kobuki_msgs::SoundPtr sound_msg_ptr;
+    led_msg_ptr.reset(new kobuki_msgs::Led());
+    sound_msg_ptr.reset(new kobuki_msgs::Sound());
+
+    if (msg->state == kobuki_msgs::BumperEvent::PRESSED)
+    {
+      ROS_INFO_STREAM("Bumper pressed. Turning LED on and cry. [" << name_ << "]");
+      led_msg_ptr->value = kobuki_msgs::Led::RED; //kobuki_msgs::Led::GREEN;
+      blink_publisher_.publish(led_msg_ptr);
+      sound_msg_ptr->value = kobuki_msgs::Sound::ERROR;
+      error_sound_publisher_.publish(sound_msg_ptr);
+    }
+    else // kobuki_msgs::BumperEvent::RELEASED
+    {
+      ROS_INFO_STREAM("Bumper released. Turning LED off. [" << name_ << "]");
+      led_msg_ptr->value = kobuki_msgs::Led::BLACK;
+      blink_publisher_.publish(led_msg_ptr);
+      sound_msg_ptr->value = kobuki_msgs::Sound::OFF;
+      error_sound_publisher_.publish(sound_msg_ptr);
+    }
+  }
+};
+```
+
+### Compile the package
+`catkin_make --pkg kobuki_noisy_controller`
