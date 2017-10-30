@@ -21,8 +21,54 @@ Assuming that you already have a [workspace](http://wiki.ros.org/catkin/Tutorial
 
 Observe that this is the very same line you used to create kobuki_controller_tutorial.  Also notice that [yocs_controllers](http://wiki.ros.org/yocs_controllers) is package created by Yujin.
 
-## Renaming the classes
+## Renaming files and classes
 Now you will have to rename all clases in the sample.  This will be particularly helpful if you installed all Kobuki's packages, because the kobuki_controller_tutorial is included.  If you keep the original names, your ROS installation may continue to execute the installed demo instead of your version or a strange mixture of both.  If you do not change the names and notice that your changes are not reflected the way you expect, this could be the cause.
 
-Let's begin with the nodelet, since this is the actual entry point to your controller.  Copy the file `nodelet.cpp` to `bump_blink_sound_nodelet.cpp` inside the src folder of the package.  Change the name of the class `BumpBlinkControllerNodelet` to `BumpBlinkSoundControllerNodelet`.  The result should look like this:
+### The nodelet
+Let's begin with the nodelet, since this is the actual entry point to your controller.  Copy the file `nodelet.cpp` to `bump_blink_sound_nodelet.cpp` inside the src folder of the package.  This class declares and defines the actual nodelet, which is implemented by extending `nodelet::Nodelet`.
 
+The nodelet has controller object which will actually do the job.  The controller is declared in `bump_blink_controller.hpp` and will now be declared in `bump_blink_sound_controller.hpp`.  For this reason, you will have to change the include directives in `bump_blink_sound_nodelet.cpp` so that they look like this:
+
+```c++
+#include <nodelet/nodelet.h>
+#include <pluginlib/class_list_macros.h>
+#include "kobuki_noisy_controller/bump_blink_sound_controller.hpp"
+```
+
+Now change the name of the class `BumpBlinkControllerNodelet` to `BumpBlinkSoundControllerNodelet`.  The result should look like this:
+
+```c++
+namespace kobuki
+{
+
+class BumpBlinkSoundControllerNodelet : public nodelet::Nodelet
+{
+public:
+  BumpBlinkSoundControllerNodelet(){};
+  ~BumpBlinkSoundControllerNodelet(){}
+
+  virtual void onInit()
+  {
+    ...
+
+    NODELET_INFO_STREAM("Initialising nodelet with changes... [" << name << "]");
+    controller_.reset(new BumpBlinkSoundController(nh, name));
+
+    // Initialises the controller
+    if (controller_->init())
+    {
+      NODELET_INFO_STREAM("Nodelet initialised with changes. [" << name << "]");
+    }
+    else
+    ...
+  }
+private:
+  boost::shared_ptr<BumpBlinkSoundController> controller_;
+};
+
+} // namespace kobuki
+
+PLUGINLIB_EXPORT_CLASS(kobuki::BumpBlinkSoundControllerNodelet,
+                       nodelet::Nodelet);
+```
+If you want to see the whole file.
